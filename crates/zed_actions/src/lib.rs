@@ -627,6 +627,16 @@ pub mod agent {
         pub agent: String,
     }
 
+    /// Sends a slash command (for example `/browser on`) to the active agent
+    /// thread, as if it had been typed into the message box and sent.
+    #[derive(Clone, PartialEq, Deserialize, JsonSchema, Action)]
+    #[action(namespace = agent)]
+    #[serde(deny_unknown_fields)]
+    pub struct SendAgentCommand {
+        /// The full command text, starting with `/`.
+        pub command: String,
+    }
+
     /// Opens a new agent thread with the provided branch diff for review.
     #[derive(Clone, PartialEq, Deserialize, JsonSchema, Action)]
     #[action(namespace = agent)]

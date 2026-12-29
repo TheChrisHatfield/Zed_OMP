@@ -27,7 +27,7 @@ use zed_actions::{
     agent::{
         AddSelectionToThread, ConflictContent, LogoutAgent, OpenSettings, ReauthenticateAgent,
         ResetAgentZoom, ResetOnboarding, ResolveConflictedFilesWithAgent,
-        ResolveConflictsWithAgent, ReviewBranchDiff, SelectAgent,
+        ResolveConflictsWithAgent, ReviewBranchDiff, SelectAgent, SendAgentCommand,
     },
     assistant::{
         FocusAgent, ManageSkills, OpenGlobalAgentsMdRules, OpenProjectAgentsMdRules, Toggle,
@@ -521,6 +521,43 @@ pub fn init(cx: &mut App) {
                         panel.update(cx, |panel, cx| {
                             panel.new_external_agent_thread(action, window, cx);
                         });
+                    }
+                })
+                .register_action(|workspace, action: &SendAgentCommand, window, cx| {
+                    // Sends a slash command to the active thread. It never overwrites a
+                    // draft, and tells the user when it cannot send.
+                    struct SendAgentCommandToast;
+                    let thread_view = workspace
+                        .panel::<AgentPanel>(cx)
+                        .and_then(|panel| panel.read(cx).active_thread_view(cx));
+                    let problem = match thread_view {
+                        None => Some("Open an agent thread first, then send the command again."),
+                        Some(thread_view) => thread_view.update(cx, |thread_view, cx| {
+                            let message_editor = thread_view.message_editor.clone();
+                            if !message_editor.read(cx).text(cx).is_empty() {
+                                return Some(
+                                    "Clear the message box first; the command was not sent.",
+                                );
+                            }
+                            let editor = message_editor.read(cx).editor().clone();
+                            editor.update(cx, |editor, cx| {
+                                editor.set_text(action.command.as_str(), window, cx);
+                            });
+                            thread_view.send(window, cx);
+                            None
+                        }),
+                    };
+                    if let Some(problem) = problem {
+                        workspace.show_toast(
+                            workspace::Toast::new(
+                                workspace::notifications::NotificationId::unique::<
+                                    SendAgentCommandToast,
+                                >(),
+                                problem,
+                            )
+                            .autohide(),
+                            cx,
+                        );
                     }
                 })
                 .register_action(|workspace, action: &SelectAgent, window, cx| {
