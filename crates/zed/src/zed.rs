@@ -2123,20 +2123,26 @@ impl Settings for ShowConsoleWindowSetting {
 
 /// The editor is built without a console window. This opens one when the
 /// `show_console_window` setting is on and closes it again when it is off.
+/// While it is open the log is written to it as well as to the log file.
 #[cfg(target_os = "windows")]
 fn init_console_window(cx: &mut App) {
-    use std::os::windows::io::IntoRawHandle as _;
+    use std::os::windows::io::AsRawHandle as _;
     use windows::Win32::Foundation::HANDLE;
     use windows::Win32::System::Console::{
-        AllocConsole, FreeConsole, GetConsoleWindow, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE,
-        SetStdHandle,
+        AllocConsole, CONSOLE_MODE, ENABLE_VIRTUAL_TERMINAL_PROCESSING, FreeConsole,
+        GetConsoleMode, GetConsoleWindow, GetStdHandle, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE,
+        SetConsoleMode, SetStdHandle,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         DeleteMenu, GetSystemMenu, MF_BYCOMMAND, SC_CLOSE,
     };
 
     let mut shown = false;
-    let apply = move |cx: &mut App| {
+    // The console's output file, and the standard handles from before it opened, so that
+    // closing the console leaves no stale handle behind and does not leak one.
+    let mut console_out: Option<std::fs::File> = None;
+    let mut saved_handles: Option<(HANDLE, HANDLE)> = None;
+    let mut apply = move |cx: &mut App| {
         let want = ShowConsoleWindowSetting::get_global(cx).0;
         if want == shown {
             return;
@@ -2147,10 +2153,25 @@ fn init_console_window(cx: &mut App) {
                     log::error!("could not open a console window");
                     return;
                 }
-                if let Ok(out) = std::fs::OpenOptions::new().write(true).open("CONOUT$") {
-                    let handle = HANDLE(out.into_raw_handle());
+                if let Ok(out) = std::fs::OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .open("CONOUT$")
+                {
+                    let handle = HANDLE(out.as_raw_handle());
+                    saved_handles = Some((
+                        GetStdHandle(STD_OUTPUT_HANDLE).unwrap_or_default(),
+                        GetStdHandle(STD_ERROR_HANDLE).unwrap_or_default(),
+                    ));
                     let _ = SetStdHandle(STD_OUTPUT_HANDLE, handle);
                     let _ = SetStdHandle(STD_ERROR_HANDLE, handle);
+                    // The log lines carry ANSI colours; a console prints them as raw
+                    // escape characters unless it is told to understand them.
+                    let mut mode = CONSOLE_MODE(0);
+                    if GetConsoleMode(handle, &mut mode).is_ok() {
+                        let _ = SetConsoleMode(handle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+                    }
+                    console_out = Some(out);
                 }
                 // Windows ends every program attached to a console when the console is
                 // closed with its X, so the editor would go down with it. Remove the
@@ -2166,15 +2187,23 @@ fn init_console_window(cx: &mut App) {
                     "ZOMP console. Turn off Settings > Show Console Window to close it. \
                      Alt+F4 in this window would end ZOMP."
                 );
+                // The log sink stays on after the console is closed: its writes then go to
+                // the handles restored below, and a closed or missing handle is ignored.
+                zlog::init_output_stdout();
             } else {
+                if let Some((out, err)) = saved_handles.take() {
+                    let _ = SetStdHandle(STD_OUTPUT_HANDLE, out);
+                    let _ = SetStdHandle(STD_ERROR_HANDLE, err);
+                }
                 let _ = FreeConsole();
+                console_out = None;
             }
         }
         shown = want;
     };
-    let mut apply = apply;
     apply(cx);
-    cx.observe_global::<SettingsStore>(move |cx| apply(cx)).detach();
+    cx.observe_global::<SettingsStore>(move |cx| apply(cx))
+        .detach();
 }
 
 /// Starts watching `~/.config/zed/AGENTS.md` (or the platform equivalent) and
