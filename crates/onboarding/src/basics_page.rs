@@ -47,9 +47,12 @@ fn render_theme_section(tab_index: &mut isize, cx: &mut App) -> impl IntoElement
     let theme_selection = ThemeSettings::get_global(cx).theme.clone();
     let system_appearance = theme::SystemAppearance::global(cx);
 
+    // A plain theme name has no mode; follow the theme that is actually
+    // active so a dark theme does not show "Light" selected.
+    let _ = system_appearance;
     let theme_mode = theme_selection
         .mode()
-        .unwrap_or_else(|| match *system_appearance {
+        .unwrap_or_else(|| match cx.theme().appearance() {
             Appearance::Light => ThemeAppearanceMode::Light,
             Appearance::Dark => ThemeAppearanceMode::Dark,
         });
@@ -598,6 +601,77 @@ fn render_registry_agent_button(
         })
 }
 
+/// The two agents this fork is built around. Paths are this machine's omp
+/// install; an entry already in the user's `agent_servers` is left as it is.
+struct OmpAgent {
+    id: &'static str,
+    command: &'static str,
+    args: &'static [&'static str],
+}
+
+const OMP_AGENTS: [OmpAgent; 2] = [
+    OmpAgent {
+        id: "omp (Strata)",
+        command: "H:/DRIVE_DOWNLOADS/STRATA_OMP_LAUNCHER/omp-for-zed.cmd",
+        args: &["--mode", "acp"],
+    },
+    OmpAgent {
+        id: "omp (Claude)",
+        command: "H:/DRIVE_DOWNLOADS/OMP_AGENT/bin/omp.cmd",
+        args: &["--mode", "acp", "--model", "claude-code/claude-code"],
+    },
+];
+
+fn render_omp_agent_button(
+    agent: &'static OmpAgent,
+    installed: bool,
+    fs: Arc<dyn Fs>,
+) -> impl IntoElement {
+    let state_element = if installed {
+        Icon::new(IconName::Check)
+            .size(IconSize::Small)
+            .color(Color::Success)
+            .into_any_element()
+    } else {
+        Label::new("Set up")
+            .size(LabelSize::XSmall)
+            .color(Color::Muted)
+            .into_any_element()
+    };
+
+    AgentSetupButton::new(format!("{}-onboarding", agent.id))
+        .icon(
+            Icon::new(IconName::Terminal)
+                .size(IconSize::XSmall)
+                .color(Color::Muted),
+        )
+        .name(agent.id)
+        .state(state_element)
+        .on_click(move |_, window, cx| {
+            telemetry::event!("Welcome Agent Install Clicked", agent = agent.id);
+            update_settings_file(fs.clone(), cx, move |settings, _| {
+                let agent_servers = settings.agent_servers.get_or_insert_default();
+                agent_servers
+                    .entry(agent.id.to_string())
+                    .or_insert_with(|| CustomAgentServerSettings::Custom {
+                        path: agent.command.into(),
+                        args: agent.args.iter().map(|arg| arg.to_string()).collect(),
+                        env: Default::default(),
+                        default_mode: None,
+                        default_config_options: HashMap::default(),
+                        favorite_config_option_values: HashMap::default(),
+                    });
+            });
+            window.dispatch_action(
+                Box::new(zed_actions::agent::SelectAgent {
+                    agent: agent.id.to_string(),
+                }),
+                cx,
+            );
+        })
+}
+
+#[allow(dead_code)]
 fn render_zed_agent_button(user_store: &Entity<UserStore>, cx: &mut App) -> impl IntoElement {
     let client = Client::global(cx);
     let status = *client.status().borrow();
@@ -670,7 +744,7 @@ fn render_zed_agent_button(user_store: &Entity<UserStore>, cx: &mut App) -> impl
         })
 }
 
-fn render_ai_section(user_store: &Entity<UserStore>, cx: &mut App) -> impl IntoElement {
+fn render_ai_section(_user_store: &Entity<UserStore>, cx: &mut App) -> impl IntoElement {
     let registry_agents = AgentRegistryStore::try_global(cx)
         .map(|store| store.read(cx).agents().to_vec())
         .unwrap_or_default();
@@ -680,7 +754,16 @@ fn render_ai_section(user_store: &Entity<UserStore>, cx: &mut App) -> impl IntoE
         .get::<AllAgentServersSettings>(None)
         .clone();
 
-    let column_count = 1 + FEATURED_AGENT_IDS.len() as u16;
+    let omp_fs = <dyn Fs>::global(cx);
+    let omp_buttons: Vec<_> = OMP_AGENTS
+        .iter()
+        .map(|agent| {
+            let is_installed = installed_agents.contains_key(agent.id);
+            render_omp_agent_button(agent, is_installed, omp_fs.clone())
+        })
+        .collect();
+
+    let column_count = OMP_AGENTS.len() as u16 + FEATURED_AGENT_IDS.len() as u16;
 
     let grid = FEATURED_AGENT_IDS.iter().fold(
         div()
@@ -689,7 +772,7 @@ fn render_ai_section(user_store: &Entity<UserStore>, cx: &mut App) -> impl IntoE
             .grid()
             .grid_cols(column_count)
             .gap_2()
-            .child(render_zed_agent_button(user_store, cx)),
+            .children(omp_buttons),
         |grid, agent_id| {
             let Some(agent) = registry_agents
                 .iter()
@@ -706,7 +789,7 @@ fn render_ai_section(user_store: &Entity<UserStore>, cx: &mut App) -> impl IntoE
         .gap_0p5()
         .child(Label::new("Agent Setup"))
         .child(
-            Label::new("Install your favorite agents and start your first thread.")
+            Label::new("Start a thread with omp (Strata), the local Qwen model, or omp (Claude), or install another agent.")
                 .color(Color::Muted),
         )
         .child(grid)
