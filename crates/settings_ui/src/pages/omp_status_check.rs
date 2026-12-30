@@ -37,7 +37,10 @@ pub(crate) enum PortState {
     /// `/v1/models` answered 200 and names the expected model.
     Strata,
     /// Something answered that is not Strata; carries the HTTP status and, when present, the Basic realm.
-    OtherProgram { status: String, realm: Option<String> },
+    OtherProgram {
+        status: String,
+        realm: Option<String>,
+    },
 }
 
 /// Classifies the raw HTTP reply to `GET /v1/models`. `None` means no reply at all.
@@ -68,7 +71,9 @@ pub(crate) fn classify_port_reply(reply: Option<&str>) -> PortState {
 pub(crate) fn probe_port(addr: &SocketAddr) -> Option<String> {
     let mut stream = TcpStream::connect_timeout(addr, Duration::from_millis(800)).ok()?;
     stream.set_read_timeout(Some(Duration::from_secs(2))).ok()?;
-    stream.set_write_timeout(Some(Duration::from_secs(2))).ok()?;
+    stream
+        .set_write_timeout(Some(Duration::from_secs(2)))
+        .ok()?;
     stream
         .write_all(b"GET /v1/models HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
         .ok()?;
@@ -130,7 +135,8 @@ pub(crate) fn check_strata(strata_cmd: Option<&Path>, port: &PortState) -> Statu
             Some(path) if path.exists() => StatusLine {
                 name,
                 readiness: Readiness::Ready,
-                detail: "installed, not running; it starts with the first omp (Strata) thread".to_string(),
+                detail: "installed, not running; it starts with the first omp (Strata) thread"
+                    .to_string(),
             },
             Some(path) => StatusLine {
                 name,
@@ -189,23 +195,37 @@ fn flat_value<'a>(json: &'a str, key: &str) -> Option<&'a str> {
 pub(crate) fn preset_summary(json: &str) -> Option<String> {
     let port = flat_value(json, "port")?;
     let context = flat_value(json, "context")?;
-    let roles_start = json.find("\"gpu_roles\"")?;
-    let block_start = roles_start + json[roles_start..].find('{')? + 1;
-    let block = &json[block_start..block_start + json[block_start..].find('}')?];
-    let roles: Vec<String> = block
-        .split(',')
-        .filter_map(|pair| {
-            let (card, role) = pair.split_once(':')?;
-            Some(format!(
-                "{}={}",
-                card.trim().trim_matches('"'),
-                role.trim().trim_matches('"')
-            ))
+    // `"gpu_roles"` is an object when roles are set and `null` (or absent) for a one-card preset;
+    // the next `{` in the file must not be taken for it then.
+    let roles_value = json
+        .find("\"gpu_roles\"")
+        .and_then(|start| {
+            json[start + "\"gpu_roles\"".len()..]
+                .trim_start()
+                .strip_prefix(':')
         })
-        .collect();
+        .map(str::trim_start);
+    let roles: Vec<String> = match roles_value.and_then(|value| value.strip_prefix('{')) {
+        Some(rest) => rest[..rest.find('}')?]
+            .split(',')
+            .filter_map(|pair| {
+                let (card, role) = pair.split_once(':')?;
+                Some(format!(
+                    "{}={}",
+                    card.trim().trim_matches('"'),
+                    role.trim().trim_matches('"')
+                ))
+            })
+            .collect(),
+        None => Vec::new(),
+    };
     Some(format!(
         "port {port}, context {context}, GPU roles {}",
-        if roles.is_empty() { "none".to_string() } else { roles.join(" ") }
+        if roles.is_empty() {
+            "none".to_string()
+        } else {
+            roles.join(" ")
+        }
     ))
 }
 
@@ -298,13 +318,19 @@ mod tests {
 
     #[test]
     fn missing_entry_and_missing_file_and_found_file() {
-        assert_eq!(check_agent("omp (Claude)", None).readiness, Readiness::Missing);
+        assert_eq!(
+            check_agent("omp (Claude)", None).readiness,
+            Readiness::Missing
+        );
         let bad = PathBuf::from("Z:/definitely/not/here/omp.cmd");
         let line = check_agent("omp (Claude)", Some(&bad));
         assert_eq!(line.readiness, Readiness::Missing);
         assert!(line.detail.contains("not found"));
         let here = std::env::current_exe().unwrap();
-        assert_eq!(check_agent("omp (Claude)", Some(&here)).readiness, Readiness::Ready);
+        assert_eq!(
+            check_agent("omp (Claude)", Some(&here)).readiness,
+            Readiness::Ready
+        );
     }
 
     #[test]
@@ -318,14 +344,39 @@ mod tests {
     }
 
     #[test]
+    fn a_preset_without_gpu_roles_is_read_and_does_not_borrow_a_later_object() {
+        let with_later_object = "{\n  \"context\": 4096,\n  \"gpu_roles\": null,\n  \"port\": 8080,\n  \"zextra\": {\"A\": \"b\"}\n}";
+        assert_eq!(
+            preset_summary(with_later_object).as_deref(),
+            Some("port 8080, context 4096, GPU roles none")
+        );
+        let null_last = "{\"context\": 4096, \"gpu_roles\": null, \"port\": 8081}";
+        assert_eq!(
+            preset_summary(null_last).as_deref(),
+            Some("port 8081, context 4096, GPU roles none")
+        );
+        let absent = "{\"context\": 4096, \"port\": 8081}";
+        assert_eq!(
+            preset_summary(absent).as_deref(),
+            Some("port 8081, context 4096, GPU roles none")
+        );
+    }
+
+    #[test]
     fn strata_states() {
         let here = std::env::current_exe().unwrap();
         let bad = PathBuf::from("Z:/nope/strata.cmd");
-        assert_eq!(check_strata(Some(&here), &PortState::Strata).readiness, Readiness::Ready);
+        assert_eq!(
+            check_strata(Some(&here), &PortState::Strata).readiness,
+            Readiness::Ready
+        );
         let stopped = check_strata(Some(&here), &PortState::Free);
         assert_eq!(stopped.readiness, Readiness::Ready);
         assert!(stopped.detail.contains("not running"));
-        assert_eq!(check_strata(Some(&bad), &PortState::Free).readiness, Readiness::Missing);
+        assert_eq!(
+            check_strata(Some(&bad), &PortState::Free).readiness,
+            Readiness::Missing
+        );
         let held = check_strata(
             Some(&here),
             &PortState::OtherProgram {
