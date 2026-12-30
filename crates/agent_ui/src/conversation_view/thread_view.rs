@@ -9285,7 +9285,26 @@ impl ThreadView {
                                     .text_color(cx.theme().colors().text_muted)
                                     .child("Thinking")
                                     .into_any_element()
-                            }),
+                            })
+                            .when_some(
+                                // A finished, collapsed thought shows its last sentence; the
+                                // full text is one click away (T016).
+                                (!is_streaming && !is_open)
+                                    .then(|| {
+                                        crate::thinking_summary::thinking_summary(
+                                            &chunk.to_markdown(cx),
+                                        )
+                                    })
+                                    .flatten(),
+                                |this, summary| {
+                                    this.child(
+                                        Label::new(summary)
+                                            .size(LabelSize::Small)
+                                            .color(Color::Muted)
+                                            .single_line(),
+                                    )
+                                },
+                            ),
                     )
                     .child(
                         Disclosure::new(("expand", entry_ix), is_open)
