@@ -789,7 +789,7 @@ fn render_ai_section(_user_store: &Entity<UserStore>, cx: &mut App) -> impl Into
         .gap_0p5()
         .child(Label::new("Agent Setup"))
         .child(
-            Label::new("Start a thread with omp (Strata), the local Qwen model, or omp (Claude), or install another agent.")
+            Label::new("Pick omp (Strata), the local Qwen model, or omp (Claude) as the agent for new threads, or install another agent.")
                 .color(Color::Muted),
         )
         .child(grid)
