@@ -124,9 +124,26 @@ impl Focusable for InvalidItemView {
     }
 }
 
+/// File extensions of video and audio files, which the editor cannot show.
+const MEDIA_EXTENSIONS: &[&str] = &[
+    "mp4", "m4v", "mov", "mkv", "webm", "avi", "wmv", "flv", "mpg", "mpeg", "ts", "m2ts", "3gp",
+    "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma",
+];
+
+fn is_media_file(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            MEDIA_EXTENSIONS
+                .iter()
+                .any(|media| media.eq_ignore_ascii_case(extension))
+        })
+}
+
 impl Render for InvalidItemView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
         let abs_path = self.abs_path.clone();
+        let is_media = is_media_file(&abs_path);
         v_flex()
             .size_full()
             .track_focus(&self.focus_handle(cx))
@@ -139,12 +156,19 @@ impl Render for InvalidItemView {
                     v_flex()
                         .justify_center()
                         .gap_2()
-                        .child(h_flex().justify_center().child("Could not open file"))
-                        .child(
-                            h_flex()
-                                .justify_center()
-                                .child(Label::new(self.error.clone()).size(LabelSize::Small)),
-                        )
+                        .child(h_flex().justify_center().child(if is_media {
+                            "Video and audio files are not played inside ZOMP yet"
+                        } else {
+                            "Could not open file"
+                        }))
+                        .child(h_flex().justify_center().child(
+                            Label::new(if is_media {
+                                SharedString::from("Open it in your default player instead.")
+                            } else {
+                                self.error.clone()
+                            })
+                            .size(LabelSize::Small),
+                        ))
                         .when(self.is_local, |contents| {
                             contents.child(
                                 h_flex().justify_center().child(
@@ -152,7 +176,11 @@ impl Render for InvalidItemView {
                                         .on_click(move |_, _, cx| {
                                             cx.open_with_system(&abs_path);
                                         })
-                                        .style(ButtonStyle::Outlined)
+                                        .style(if is_media {
+                                            ButtonStyle::Filled
+                                        } else {
+                                            ButtonStyle::Outlined
+                                        })
                                         .key_binding(KeyBinding::for_action(&OpenWithSystem, cx)),
                                 ),
                             )
