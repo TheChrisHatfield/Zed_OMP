@@ -2049,6 +2049,14 @@ mod tests {
         project::DisableAiSettings::register(cx);
         AgentSettings::register(cx);
 
+        // These tests describe upstream's agent-first defaults; ZOMP's default.json uses the
+        // editor layout, so they set the defaults they expect instead of reading the file's.
+        SettingsStore::update_global(cx, |store, cx| {
+            store.update_default_settings(cx, |defaults| {
+                PanelLayout::AGENT.write_to(defaults);
+            });
+        });
+
         // Should be Agent with an empty user layout (user hasn't customized).
         let layout = AgentSettings::get_layout(cx);
         let WindowLayout::Agent(Some(user_layout)) = layout else {
@@ -2103,6 +2111,14 @@ mod tests {
         cx.set_global(store);
         project::DisableAiSettings::register(cx);
         AgentSettings::register(cx);
+
+        // These tests describe upstream's agent-first defaults; ZOMP's default.json uses the
+        // editor layout, so they set the defaults they expect instead of reading the file's.
+        SettingsStore::update_global(cx, |store, cx| {
+            store.update_default_settings(cx, |defaults| {
+                PanelLayout::AGENT.write_to(defaults);
+            });
+        });
 
         // User has a custom layout: agent on the right with project panel
         // also on the right. This doesn't match either preset.
@@ -2180,6 +2196,14 @@ mod tests {
             cx.set_global(store);
             project::DisableAiSettings::register(cx);
             AgentSettings::register(cx);
+
+            // These tests describe upstream's agent-first defaults; ZOMP's default.json uses the
+            // editor layout, so they set the defaults they expect instead of reading the file's.
+            SettingsStore::update_global(cx, |store, cx| {
+                store.update_default_settings(cx, |defaults| {
+                    PanelLayout::AGENT.write_to(defaults);
+                });
+            });
 
             // User has agent=left (matches preset) and project_panel=left (does not)
             SettingsStore::update_global(cx, |store, cx| {
