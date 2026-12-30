@@ -6,6 +6,7 @@ mod feature_flags;
 mod llm_providers_page;
 mod mcp_servers_page;
 mod omp_agent_page;
+mod omp_status_check;
 mod sandbox_settings;
 mod skill_creator;
 mod skills_setup;

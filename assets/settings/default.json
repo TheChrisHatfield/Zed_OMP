@@ -1749,10 +1749,10 @@
   "word_diff_enabled": true,
   // Control what info is collected by Zed.
   "telemetry": {
-    // Send debug info like crash reports.
-    "diagnostics": true,
-    // Send anonymized usage data like what languages you're using Zed with.
-    "metrics": true,
+    // Send debug info like crash reports. ZOMP: off by default (T066); this build has no crash-report address.
+    "diagnostics": false,
+    // Send anonymized usage data to Zed's servers. ZOMP: off by default (T066, SC-019): nothing leaves until you turn it on.
+    "metrics": false,
     // Allow sending requests to Anthropic models that cannot be offered with
     // Zero Data Retention
     "anthropic_retention": false,
