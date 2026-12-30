@@ -6,39 +6,74 @@ use workspace::MultiWorkspace;
 use crate::SettingsWindow;
 
 /// One omp feature that is switched by a slash command rather than an ACP config option.
+/// (Model, Thinking level and Mode are ACP config options: the agent panel's own options
+/// menu shows them and Zed saves their defaults per agent.)
 struct OmpToggle {
     name: &'static str,
     description: &'static str,
     /// The slash command without its argument, for example `/browser`.
     command: &'static str,
+    /// Button label and the argument it sends (empty argument sends the bare command).
+    buttons: &'static [(&'static str, &'static str)],
     /// Dangerous options ask for confirmation before they are turned on.
-    dangerous: bool,
+    dangerous_argument: Option<&'static str>,
 }
 
 const OMP_TOGGLES: &[OmpToggle] = &[
     OmpToggle {
+        name: "Plan mode",
+        description: "The agent plans before it acts.",
+        command: "/plan",
+        buttons: &[("On", "on"), ("Off", "off")],
+        dangerous_argument: None,
+    },
+    OmpToggle {
+        name: "Fast mode",
+        description: "Switches the fast service tier on or off.",
+        command: "/fast",
+        buttons: &[("Toggle", "")],
+        dangerous_argument: None,
+    },
+    OmpToggle {
+        name: "Effort",
+        description: "How hard the agent reasons. \"Show\" prints the current level.",
+        command: "/effort",
+        buttons: &[
+            ("Minimal", "minimal"),
+            ("Low", "low"),
+            ("Medium", "medium"),
+            ("High", "high"),
+            ("Show", ""),
+        ],
+        dangerous_argument: None,
+    },
+    OmpToggle {
         name: "Extended context",
-        description: "Lets omp use a larger context window.",
+        description: "Lets the agent use a larger context window.",
         command: "/extended-context",
-        dangerous: false,
+        buttons: &[("On", "on"), ("Off", "off"), ("Status", "status")],
+        dangerous_argument: None,
+    },
+    OmpToggle {
+        name: "Browser",
+        description: "Run omp's browser tool without a window, or with one.",
+        command: "/browser",
+        buttons: &[("Headless", "headless"), ("Visible", "visible")],
+        dangerous_argument: None,
     },
     OmpToggle {
         name: "Advisor",
         description: "Turns omp's advisor on or off.",
         command: "/advisor",
-        dangerous: false,
-    },
-    OmpToggle {
-        name: "Browser",
-        description: "Turns omp's browser tool on or off.",
-        command: "/browser",
-        dangerous: false,
+        buttons: &[("On", "on"), ("Off", "off"), ("Status", "status")],
+        dangerous_argument: None,
     },
     OmpToggle {
         name: "Text tools",
         description: "Allow tool calls written as text. omp marks this as dangerous.",
         command: "/text-tools",
-        dangerous: true,
+        buttons: &[("On", "on"), ("Off", "off"), ("Status", "status")],
+        dangerous_argument: Some("on"),
     },
 ];
 
@@ -68,10 +103,14 @@ fn render_toggle_row(
     toggle: &'static OmpToggle,
     original_window: Option<WindowHandle<MultiWorkspace>>,
 ) -> impl IntoElement {
-    let button = move |label: &'static str, argument: &'static str| {
-        let command = format!("{} {}", toggle.command, argument);
-        let needs_confirmation = toggle.dangerous && argument == "on";
-        Button::new(format!("omp-{index}-{argument}"), label)
+    let buttons = toggle.buttons.iter().enumerate().map(|(button_ix, (label, argument))| {
+        let command = if argument.is_empty() {
+            toggle.command.to_string()
+        } else {
+            format!("{} {}", toggle.command, argument)
+        };
+        let needs_confirmation = toggle.dangerous_argument == Some(*argument);
+        Button::new(format!("omp-{index}-{button_ix}"), *label)
             .style(ButtonStyle::Outlined)
             .label_size(LabelSize::Small)
             .on_click(move |_, window, cx| {
@@ -94,7 +133,7 @@ fn render_toggle_row(
                 })
                 .detach();
             })
-    };
+    });
 
     h_flex()
         .py_2()
@@ -109,13 +148,7 @@ fn render_toggle_row(
                         .color(Color::Muted),
                 ),
         )
-        .child(
-            h_flex()
-                .gap_1()
-                .child(button("On", "on"))
-                .child(button("Off", "off"))
-                .child(button("Status", "status")),
-        )
+        .child(h_flex().gap_1().children(buttons))
 }
 
 pub(crate) fn render_omp_agent_page(
@@ -145,7 +178,7 @@ pub(crate) fn render_omp_agent_page(
         .child(Label::new("omp Agent Options"))
         .child(
             Label::new(
-                "Each button sends the command to the open agent thread. Clear the message box first; a draft is never overwritten.",
+                "Each button sends the command to the open agent thread. Model, Thinking level and Mode are in the agent panel's options menu. Clear the message box first; a draft is never overwritten.",
             )
             .size(LabelSize::Small)
             .color(Color::Muted),
