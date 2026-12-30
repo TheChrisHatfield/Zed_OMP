@@ -230,6 +230,7 @@ impl VsCodeSettings {
                 _ => None,
             }),
             remote: RemoteSettingsContent::default(),
+            show_console_window: None,
             repl: None,
             server_url: None,
             session: None,

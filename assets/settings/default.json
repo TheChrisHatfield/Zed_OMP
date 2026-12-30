@@ -337,6 +337,8 @@
   // 2. Never reduce motion:
   //    "off"
   "reduce_motion": "off",
+  // Windows only: show a console window behind the editor (log output). Hidden by default.
+  "show_console_window": false,
   // Determines whether the focused panel follows the mouse location.
   "focus_follows_mouse": {
     "enabled": false,

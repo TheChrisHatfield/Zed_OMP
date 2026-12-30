@@ -1429,7 +1429,7 @@ fn appearance_page() -> SettingsPage {
         ]
     }
 
-    fn cursor_section() -> [SettingsPageItem; 7] {
+    fn cursor_section() -> [SettingsPageItem; 8] {
         [
             SettingsPageItem::SectionHeader("Cursor"),
             SettingsPageItem::SettingItem(SettingItem {
@@ -1522,6 +1522,20 @@ fn appearance_page() -> SettingsPage {
                     pick: |settings_content| settings_content.reduce_motion.as_ref(),
                     write: |settings_content, value, _| {
                         settings_content.reduce_motion = value;
+                    },
+                }),
+                metadata: None,
+                files: USER,
+            }),
+            SettingsPageItem::SettingItem(SettingItem {
+                title: "Show Console Window",
+                description: "Windows only. Show a console window with log output behind the editor. Hidden by default; turn this on if you need to see it.",
+                field: Box::new(SettingField {
+                    organization_override: None,
+                    json_path: Some("show_console_window"),
+                    pick: |settings_content| settings_content.show_console_window.as_ref(),
+                    write: |settings_content, value, _| {
+                        settings_content.show_console_window = value;
                     },
                 }),
                 metadata: None,

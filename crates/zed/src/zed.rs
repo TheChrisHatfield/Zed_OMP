@@ -436,6 +436,8 @@ pub fn initialize_workspace(app_state: Arc<AppState>, cx: &mut App) {
     init_cursor_hide_mode(cx);
     init_app_appearance(cx);
     init_reduce_motion(cx);
+    #[cfg(target_os = "windows")]
+    init_console_window(cx);
     init_global_config_error_notifications(cx);
 
     cx.observe_new(|_multi_workspace: &mut MultiWorkspace, window, cx| {
@@ -2106,6 +2108,57 @@ fn init_reduce_motion(cx: &mut App) {
     };
     apply(cx);
     cx.observe_global::<SettingsStore>(apply).detach();
+}
+
+#[cfg(target_os = "windows")]
+#[derive(Copy, Clone, Debug, settings::RegisterSetting)]
+struct ShowConsoleWindowSetting(bool);
+
+#[cfg(target_os = "windows")]
+impl Settings for ShowConsoleWindowSetting {
+    fn from_settings(content: &settings::SettingsContent) -> Self {
+        Self(content.show_console_window.unwrap_or(false))
+    }
+}
+
+/// The editor is built without a console window. This opens one when the
+/// `show_console_window` setting is on and closes it again when it is off.
+#[cfg(target_os = "windows")]
+fn init_console_window(cx: &mut App) {
+    use std::os::windows::io::IntoRawHandle as _;
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::System::Console::{
+        AllocConsole, FreeConsole, GetConsoleWindow, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE,
+        SetStdHandle,
+    };
+
+    let mut shown = false;
+    let apply = move |cx: &mut App| {
+        let want = ShowConsoleWindowSetting::get_global(cx).0;
+        if want == shown {
+            return;
+        }
+        unsafe {
+            if want {
+                if GetConsoleWindow().0.is_null() && AllocConsole().is_err() {
+                    log::error!("could not open a console window");
+                    return;
+                }
+                if let Ok(out) = std::fs::OpenOptions::new().write(true).open("CONOUT$") {
+                    let handle = HANDLE(out.into_raw_handle());
+                    let _ = SetStdHandle(STD_OUTPUT_HANDLE, handle);
+                    let _ = SetStdHandle(STD_ERROR_HANDLE, handle);
+                }
+                println!("ZOMP console. Turn off Settings > Show Console Window to close it.");
+            } else {
+                let _ = FreeConsole();
+            }
+        }
+        shown = want;
+    };
+    let mut apply = apply;
+    apply(cx);
+    cx.observe_global::<SettingsStore>(move |cx| apply(cx)).detach();
 }
 
 /// Starts watching `~/.config/zed/AGENTS.md` (or the platform equivalent) and

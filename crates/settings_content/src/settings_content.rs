@@ -457,6 +457,12 @@ pub struct SettingsContent {
     /// Default: off
     pub reduce_motion: Option<ReduceMotionMode>,
 
+    /// Windows only. Whether to show a console window behind the editor (log output).
+    /// The editor runs without one by default; turn this on to see it.
+    ///
+    /// Default: false
+    pub show_console_window: Option<bool>,
+
     /// The URL of the Zed server to connect to.
     pub server_url: Option<String>,
 
@@ -579,7 +585,7 @@ fallible_options::flattened_deserialize!(SettingsContent {
         git,
         global_lsp_settings, image_viewer, markdown_preview, repl, helix_mode, hide_mouse,
         journal, log, line_indicator_format, language_models, copilot, outline_panel, project_panel,
-        node, proxy, reduce_motion, server_url, credentials_url, session, telemetry, terminal,
+        node, proxy, reduce_motion, show_console_window, server_url, credentials_url, session, telemetry, terminal,
         title_bar, vim_mode, calls, which_key, vim, modeline_lines, feature_flags,
         instrumentation,
     },
