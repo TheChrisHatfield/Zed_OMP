@@ -39,10 +39,12 @@ fn action_button(
     IconButton::new(id, icon)
         .icon_size(IconSize::Small)
         .tooltip(Tooltip::text(tooltip))
-        .on_click(move |_, window, cx| match cx.build_action(action_name, None) {
-            Ok(action) => window.dispatch_action(action, cx),
-            Err(error) => log::error!("activity bar: no action {action_name}: {error}"),
-        })
+        .on_click(
+            move |_, window, cx| match cx.build_action(action_name, None) {
+                Ok(action) => window.dispatch_action(action, cx),
+                Err(error) => log::error!("activity bar: no action {action_name}: {error}"),
+            },
+        )
 }
 
 impl Render for ActivityBar {
@@ -64,7 +66,9 @@ impl Render for ActivityBar {
                 "activity-bar-search",
                 IconName::MagnifyingGlass,
                 "Search",
-                "workspace::NewSearch",
+                // Not `workspace::NewSearch`: that opens one more search tab on every click.
+                // This goes back to the pane's search tab when it has one (same as ctrl-shift-f).
+                "pane::DeploySearch",
             ))
             .child(action_button(
                 "activity-bar-problems",

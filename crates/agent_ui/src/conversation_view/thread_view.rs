@@ -9275,8 +9275,10 @@ impl ThreadView {
                                     .color(Color::Muted),
                             )
                             .child(if is_streaming {
+                                // Same size as the static label below, so the word does
+                                // not change size when the thought ends.
                                 LoadingLabel::new("Thinking")
-                                    .size(LabelSize::Small)
+                                    .size(LabelSize::Custom(self.tool_name_font_size()))
                                     .color(Color::Muted)
                                     .into_any_element()
                             } else {
@@ -9298,10 +9300,12 @@ impl ThreadView {
                                     .flatten(),
                                 |this, summary| {
                                     this.child(
+                                        // `truncate` ends a summary wider than the
+                                        // panel with an ellipsis instead of a hard cut.
                                         Label::new(summary)
                                             .size(LabelSize::Small)
                                             .color(Color::Muted)
-                                            .single_line(),
+                                            .truncate(),
                                     )
                                 },
                             ),

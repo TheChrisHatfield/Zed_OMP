@@ -103,50 +103,52 @@ fn render_toggle_row(
     toggle: &'static OmpToggle,
     original_window: Option<WindowHandle<MultiWorkspace>>,
 ) -> impl IntoElement {
-    let buttons = toggle.buttons.iter().enumerate().map(|(button_ix, (label, argument))| {
-        let command = if argument.is_empty() {
-            toggle.command.to_string()
-        } else {
-            format!("{} {}", toggle.command, argument)
-        };
-        let needs_confirmation = toggle.dangerous_argument == Some(*argument);
-        Button::new(format!("omp-{index}-{button_ix}"), *label)
-            .style(ButtonStyle::Outlined)
-            .label_size(LabelSize::Small)
-            .on_click(move |_, window, cx| {
-                if !needs_confirmation {
-                    send_command(original_window, command.clone(), cx);
-                    return;
-                }
-                let answer = window.prompt(
-                    PromptLevel::Warning,
-                    &format!("Turn on \"{}\"?", toggle.name),
-                    Some(toggle.description),
-                    &["Turn on", "Cancel"],
-                    cx,
-                );
-                let command = command.clone();
-                cx.spawn(async move |cx| {
-                    if answer.await == Ok(0) {
-                        cx.update(|cx| send_command(original_window, command, cx));
+    let buttons = toggle
+        .buttons
+        .iter()
+        .enumerate()
+        .map(|(button_ix, (label, argument))| {
+            let command = if argument.is_empty() {
+                toggle.command.to_string()
+            } else {
+                format!("{} {}", toggle.command, argument)
+            };
+            let needs_confirmation = toggle.dangerous_argument == Some(*argument);
+            Button::new(format!("omp-{index}-{button_ix}"), *label)
+                .style(ButtonStyle::Outlined)
+                .label_size(LabelSize::Small)
+                .on_click(move |_, window, cx| {
+                    if !needs_confirmation {
+                        send_command(original_window, command.clone(), cx);
+                        return;
                     }
+                    let answer = window.prompt(
+                        PromptLevel::Warning,
+                        &format!("Turn on \"{}\"?", toggle.name),
+                        Some(toggle.description),
+                        &["Turn on", "Cancel"],
+                        cx,
+                    );
+                    let command = command.clone();
+                    cx.spawn(async move |cx| {
+                        if answer.await == Ok(0) {
+                            cx.update(|cx| send_command(original_window, command, cx));
+                        }
+                    })
+                    .detach();
                 })
-                .detach();
-            })
-    });
+        });
 
     h_flex()
         .py_2()
         .gap_4()
         .justify_between()
         .child(
-            v_flex()
-                .child(Label::new(toggle.name))
-                .child(
-                    Label::new(toggle.description)
-                        .size(LabelSize::Small)
-                        .color(Color::Muted),
-                ),
+            v_flex().child(Label::new(toggle.name)).child(
+                Label::new(toggle.description)
+                    .size(LabelSize::Small)
+                    .color(Color::Muted),
+            ),
         )
         .child(h_flex().gap_1().children(buttons))
 }

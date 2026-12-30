@@ -532,20 +532,51 @@ pub fn init(cx: &mut App) {
                         .and_then(|panel| panel.read(cx).active_thread_view(cx));
                     let problem = match thread_view {
                         None => Some("Open an agent thread first, then send the command again."),
-                        Some(thread_view) => thread_view.update(cx, |thread_view, cx| {
-                            let message_editor = thread_view.message_editor.clone();
-                            if !message_editor.read(cx).text(cx).is_empty() {
-                                return Some(
-                                    "Clear the message box first; the command was not sent.",
-                                );
-                            }
-                            let editor = message_editor.read(cx).editor().clone();
-                            editor.update(cx, |editor, cx| {
-                                editor.set_text(action.command.as_str(), window, cx);
+                        Some(thread_view) => {
+                            let message_editor = thread_view.read(cx).message_editor.clone();
+                            // The name is read from the text as it will be sent: without
+                            // the leading `/` it would reach the model as an ordinary message.
+                            let command = action.command.trim();
+                            let command_name = command
+                                .strip_prefix('/')
+                                .and_then(|rest| rest.split(char::is_whitespace).next());
+                            let is_offered = command_name.is_some_and(|name| {
+                                thread_view
+                                    .read(cx)
+                                    .session_capabilities
+                                    .read()
+                                    .available_commands()
+                                    .iter()
+                                    .any(|command| command.name() == name)
                             });
-                            thread_view.send(window, cx);
-                            None
-                        }),
+                            if !is_offered {
+                                // `send` rejects a command the agent does not publish and
+                                // would leave its text behind in the message box.
+                                Some("This thread's agent does not offer that command; it was not sent.")
+                            } else if !message_editor.read(cx).is_empty(cx) {
+                                // Same test as `ThreadView::send`: a box that holds only
+                                // spaces or line breaks is not a draft.
+                                Some("Clear the message box first; the command was not sent.")
+                            } else {
+                                // Sent after this handler returns: `send` updates the
+                                // workspace when the agent is being followed, and the
+                                // workspace is already being updated while this runs.
+                                let command = command.to_string();
+                                // The reply is shown in the thread, so the panel must be
+                                // on screen: its dock may be closed or showing another panel.
+                                workspace.reveal_panel::<AgentPanel>(window, cx);
+                                window.defer(cx, move |window, cx| {
+                                    let editor = message_editor.read(cx).editor().clone();
+                                    editor.update(cx, |editor, cx| {
+                                        editor.set_text(command, window, cx);
+                                    });
+                                    thread_view.update(cx, |thread_view, cx| {
+                                        thread_view.send(window, cx);
+                                    });
+                                });
+                                None
+                            }
+                        }
                     };
                     if let Some(problem) = problem {
                         workspace.show_toast(

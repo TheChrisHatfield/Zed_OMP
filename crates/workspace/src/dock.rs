@@ -1395,6 +1395,9 @@ impl Render for PanelButtons {
         let dock_position = dock.position;
 
         let (menu_anchor, menu_attach) = match dock.position {
+            // The activity bar is at the left edge, so its menus open to the right of the
+            // button; the status-bar corners would open them upward, over the bar.
+            _ if self.vertical => (Anchor::TopLeft, Anchor::TopRight),
             DockPosition::Left => (Anchor::BottomLeft, Anchor::TopLeft),
             DockPosition::Bottom | DockPosition::Right => (Anchor::BottomRight, Anchor::TopRight),
         };
@@ -1563,7 +1566,9 @@ impl Render for PanelButtons {
             })
             .collect();
 
-        if dock_position == DockPosition::Right {
+        // In the status bar the right dock's first panel sits at the right edge. A column
+        // reads top to bottom for every dock, so it keeps the panels' own order.
+        if dock_position == DockPosition::Right && !self.vertical {
             buttons.reverse();
         }
 

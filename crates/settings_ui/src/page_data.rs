@@ -14,9 +14,8 @@ use crate::{
     SettingsPage, SettingsPageItem, SubPageLink, USER, active_language, all_language_names,
     pages::{
         open_audio_test_window, render_edit_prediction_setup_page, render_external_agents_page,
-        render_omp_agent_page,
-        render_llm_providers_page, render_mcp_servers_page, render_sandbox_settings_page,
-        render_skills_setup_page, render_tool_permissions_setup_page,
+        render_llm_providers_page, render_mcp_servers_page, render_omp_agent_page,
+        render_sandbox_settings_page, render_skills_setup_page, render_tool_permissions_setup_page,
     },
 };
 
@@ -9298,10 +9297,17 @@ fn ai_page(cx: &App) -> SettingsPage {
                 title: "omp Agent Options".into(),
                 r#type: Default::default(),
                 json_path: Some("omp_agent_options"),
-                description: Some(
-                    "Turn omp features on or off for the open agent thread.".into(),
-                ),
-                search_aliases: &["omp", "extended context", "advisor", "browser", "text tools"],
+                description: Some("Turn omp features on or off for the open agent thread.".into()),
+                search_aliases: &[
+                    "omp",
+                    "plan mode",
+                    "fast mode",
+                    "effort",
+                    "extended context",
+                    "advisor",
+                    "browser",
+                    "text tools",
+                ],
                 in_json: false,
                 files: USER,
                 render: render_omp_agent_page,
