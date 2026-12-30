@@ -86,11 +86,18 @@ fn render_status_section(state: &Entity<StatusState>, cx: &App) -> impl IntoElem
                 .justify_between()
                 .child(Label::new("Status"))
                 .child(
-                    Button::new("omp-status-check", if checking { "Checking..." } else { "Check again" })
-                        .style(ButtonStyle::Outlined)
-                        .label_size(LabelSize::Small)
-                        .disabled(checking)
-                        .on_click(move |_, _, cx| start_status_check(state.clone(), cx)),
+                    Button::new(
+                        "omp-status-check",
+                        if checking {
+                            "Checking..."
+                        } else {
+                            "Check again"
+                        },
+                    )
+                    .style(ButtonStyle::Outlined)
+                    .label_size(LabelSize::Small)
+                    .disabled(checking)
+                    .on_click(move |_, _, cx| start_status_check(state.clone(), cx)),
                 ),
         )
         .children(rows)

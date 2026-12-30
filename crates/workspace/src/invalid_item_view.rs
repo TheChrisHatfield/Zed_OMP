@@ -163,14 +163,16 @@ impl Render for InvalidItemView {
                         } else {
                             "Could not open file"
                         }))
-                        .child(h_flex().justify_center().child(
-                            Label::new(if is_media {
-                                SharedString::from("Open it in your default player instead.")
-                            } else {
-                                self.error.clone()
-                            })
-                            .size(LabelSize::Small),
-                        ))
+                        .child(
+                            h_flex().justify_center().child(
+                                Label::new(if is_media {
+                                    SharedString::from("Open it in your default player instead.")
+                                } else {
+                                    self.error.clone()
+                                })
+                                .size(LabelSize::Small),
+                            ),
+                        )
                         .when(self.is_local, |contents| {
                             contents.child(
                                 h_flex().justify_center().child(
