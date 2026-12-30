@@ -2131,6 +2131,9 @@ fn init_console_window(cx: &mut App) {
         AllocConsole, FreeConsole, GetConsoleWindow, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE,
         SetStdHandle,
     };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        DeleteMenu, GetSystemMenu, MF_BYCOMMAND, SC_CLOSE,
+    };
 
     let mut shown = false;
     let apply = move |cx: &mut App| {
@@ -2149,7 +2152,20 @@ fn init_console_window(cx: &mut App) {
                     let _ = SetStdHandle(STD_OUTPUT_HANDLE, handle);
                     let _ = SetStdHandle(STD_ERROR_HANDLE, handle);
                 }
-                println!("ZOMP console. Turn off Settings > Show Console Window to close it.");
+                // Windows ends every program attached to a console when the console is
+                // closed with its X, so the editor would go down with it. Remove the
+                // Close command so the window can only be closed by the setting.
+                let console = GetConsoleWindow();
+                if !console.0.is_null() {
+                    let menu = GetSystemMenu(console, false);
+                    if !menu.is_invalid() {
+                        let _ = DeleteMenu(menu, SC_CLOSE, MF_BYCOMMAND);
+                    }
+                }
+                println!(
+                    "ZOMP console. Turn off Settings > Show Console Window to close it. \
+                     Alt+F4 in this window would end ZOMP."
+                );
             } else {
                 let _ = FreeConsole();
             }
