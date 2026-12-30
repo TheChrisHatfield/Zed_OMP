@@ -380,6 +380,8 @@ struct PanelEntry {
 
 pub struct PanelButtons {
     dock: Entity<Dock>,
+    /// Lay the buttons out in a column (the activity bar) instead of a row (the status bar).
+    vertical: bool,
     _settings_subscription: Subscription,
 }
 
@@ -1374,8 +1376,14 @@ impl PanelButtons {
         let settings_subscription = cx.observe_global::<SettingsStore>(|_, cx| cx.notify());
         Self {
             dock,
+            vertical: false,
             _settings_subscription: settings_subscription,
         }
+    }
+
+    pub fn vertical(mut self) -> Self {
+        self.vertical = true;
+        self
     }
 }
 
@@ -1561,6 +1569,14 @@ impl Render for PanelButtons {
 
         let has_buttons = !buttons.is_empty();
 
+        if self.vertical {
+            return v_flex()
+                .gap_1()
+                .items_center()
+                .children(buttons)
+                .into_any_element();
+        }
+
         h_flex()
             .gap_1()
             .when(
@@ -1573,6 +1589,7 @@ impl Render for PanelButtons {
             .when(has_buttons && dock.position == DockPosition::Left, |this| {
                 this.child(Divider::vertical().color(DividerColor::Border))
             })
+            .into_any_element()
     }
 }
 
