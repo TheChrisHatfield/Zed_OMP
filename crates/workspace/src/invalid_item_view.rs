@@ -125,9 +125,11 @@ impl Focusable for InvalidItemView {
 }
 
 /// File extensions of video and audio files, which the editor cannot show.
+/// Not `ts`: that is a TypeScript file far more often than an MPEG transport stream, and a
+/// TypeScript file that fails to open must show its real error, not a message about video.
 const MEDIA_EXTENSIONS: &[&str] = &[
-    "mp4", "m4v", "mov", "mkv", "webm", "avi", "wmv", "flv", "mpg", "mpeg", "ts", "m2ts", "3gp",
-    "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma",
+    "mp4", "m4v", "mov", "mkv", "webm", "avi", "wmv", "flv", "mpg", "mpeg", "m2ts", "3gp", "mp3",
+    "m4a", "aac", "wav", "flac", "ogg", "opus", "wma",
 ];
 
 fn is_media_file(path: &Path) -> bool {
@@ -187,5 +189,25 @@ impl Render for InvalidItemView {
                         }),
                 ),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_media_file;
+    use std::path::Path;
+
+    #[test]
+    fn media_files_are_recognised_by_extension_in_any_case() {
+        assert!(is_media_file(Path::new("C:/clips/Movie.MP4")));
+        assert!(is_media_file(Path::new("song.flac")));
+        assert!(is_media_file(Path::new("camera.m2ts")));
+        assert!(!is_media_file(Path::new("notes.txt")));
+        assert!(!is_media_file(Path::new("mp4")));
+    }
+
+    #[test]
+    fn a_typescript_file_is_not_media() {
+        assert!(!is_media_file(Path::new("src/index.ts")));
     }
 }
