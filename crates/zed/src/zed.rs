@@ -2171,7 +2171,7 @@ fn init_console_window(cx: &mut App) {
                     if GetConsoleMode(handle, &mut mode).is_ok() {
                         let _ = SetConsoleMode(handle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
                     }
-                    console_out = Some(out);
+                    drop(console_out.replace(out));
                 }
                 // Windows ends every program attached to a console when the console is
                 // closed with its X, so the editor would go down with it. Remove the
@@ -2196,7 +2196,7 @@ fn init_console_window(cx: &mut App) {
                     let _ = SetStdHandle(STD_ERROR_HANDLE, err);
                 }
                 let _ = FreeConsole();
-                console_out = None;
+                drop(console_out.take());
             }
         }
         shown = want;
