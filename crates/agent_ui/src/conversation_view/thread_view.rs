@@ -8062,9 +8062,19 @@ impl ThreadView {
                             AssistantMessageChunk::Thought { block, .. } => {
                                 let this_is_blank = !block.visible_content(cx);
                                 is_blank = is_blank && this_is_blank;
+                                // The newest thought of a reply that is still being written shows an
+                                // animated "Thinking" label (T015).
+                                let is_streaming_thought = is_thread_bottom
+                                    && chunk_ix + 1 == chunks.len()
+                                    && self.thread.read(cx).status() == ThreadStatus::Generating;
                                 (!this_is_blank).then(|| {
                                     self.render_thinking_block(
-                                        entry_ix, chunk_ix, block, window, cx,
+                                        entry_ix,
+                                        chunk_ix,
+                                        block,
+                                        is_streaming_thought,
+                                        window,
+                                        cx,
                                     )
                                     .into_any_element()
                                 })
@@ -9219,6 +9229,7 @@ impl ThreadView {
         entry_ix: usize,
         chunk_ix: usize,
         chunk: &acp_thread::MessageContent,
+        is_streaming: bool,
         window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
@@ -9263,12 +9274,18 @@ impl ThreadView {
                                     .size(IconSize::Small)
                                     .color(Color::Muted),
                             )
-                            .child(
+                            .child(if is_streaming {
+                                LoadingLabel::new("Thinking")
+                                    .size(LabelSize::Small)
+                                    .color(Color::Muted)
+                                    .into_any_element()
+                            } else {
                                 div()
                                     .text_size(self.tool_name_font_size())
                                     .text_color(cx.theme().colors().text_muted)
-                                    .child("Thinking"),
-                            ),
+                                    .child("Thinking")
+                                    .into_any_element()
+                            }),
                     )
                     .child(
                         Disclosure::new(("expand", entry_ix), is_open)
