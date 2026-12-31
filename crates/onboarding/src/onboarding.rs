@@ -19,6 +19,7 @@ use ui::{
     WithScrollbar as _, prelude::*, rems_from_px,
 };
 
+pub use agent_setup_button::AgentSetupButton;
 pub use workspace::welcome::ShowWelcome;
 use workspace::welcome::WelcomePage;
 use workspace::{
@@ -30,6 +31,7 @@ use workspace::{
 };
 use zed_actions::OpenOnboarding;
 
+mod agent_setup_button;
 mod base_keymap_picker;
 mod basics_page;
 pub mod multibuffer_hint;
